@@ -41,7 +41,7 @@ public class AlibabaEcsUnixComputerLauncherTest {
         UnixData unixData = new UnixData();
         AlibabaEcsSpotFollower follower = new AlibabaEcsSpotFollower(ecsInstanceId, name, remoteFS, cloudName,
             labelString, initScript, templateName, numExecutors, launchTimeout, tags, idleTerminationMinutes, userData,
-            unixData, "", 1, "");
+            unixData, "", 1, "", "");
         r.jenkins.addNode(follower);
 
         SlaveComputer slaveComputer = new SlaveComputer(follower);

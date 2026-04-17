@@ -1,0 +1,13 @@
+<div>
+  启动 <code>remoting.jar</code> 之前在 Follower 上安装的 JDK 主版本。
+  <p>
+    <b>Auto</b> 会跟随 master 当前运行的 JDK（向上就近取到受支持的 LTS：8 / 11 / 17 / 21），
+    这样装好的 JDK 与 master 分发的 <code>remoting.jar</code> 字节码要求一致。
+    若探测失败，则回退到旧规则（Jenkins &gt;= 2.303.1 安装 JDK 11，否则 JDK 8）。
+  </p>
+  <p>
+    当 Auto 选出的版本在目标系统的软件源中不可用时，可以显式选择版本进行覆盖。
+    Ubuntu 上安装 <code>openjdk-&lt;版本&gt;-jdk</code>；CentOS / Alibaba Linux 上安装
+    <code>java-&lt;版本&gt;-openjdk</code>（JDK 8 对应 <code>java-1.8.0-openjdk</code>）。
+  </p>
+</div>

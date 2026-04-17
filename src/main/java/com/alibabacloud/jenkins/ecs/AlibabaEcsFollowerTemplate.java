@@ -150,6 +150,12 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
     public int maxTotalUses;
     public String instanceNamePrefix;
 
+    /**
+     * JDK major version to install on the follower (e.g. "8", "11", "17", "21").
+     * Blank means auto-detect based on Jenkins version (legacy behavior).
+     */
+    private String jdkVersion;
+
     public String name;
 
     private transient AlibabaCloud parent;
@@ -172,7 +178,8 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
                                       DataDiskCategory dataDiskCategory, String mountQuantity, String snapshotId,
                                       boolean mountDataDisk,
                                       boolean newDataDisk, String dataDiskId,
-                                      int maxTotalUses, String instanceNamePrefix, String name) {
+                                      int maxTotalUses, String instanceNamePrefix, String name,
+                                      String jdkVersion) {
         this.templateName = templateName;
         this.image = image;
         this.zone = zone;
@@ -232,6 +239,7 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
         if (StringUtils.isNotBlank(name)) {
             this.name = name;
         }
+        this.jdkVersion = StringUtils.trimToEmpty(jdkVersion);
 
     }
 
@@ -408,6 +416,10 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
         return ecsType;
     }
 
+    public String getJdkVersion() {
+        return jdkVersion;
+    }
+
     public String getDataDiskId() {
         return dataDiskId;
     }
@@ -433,7 +445,7 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
             AlibabaEcsSpotFollower alibabaEcsSpotFollower = new AlibabaEcsSpotFollower(instanceId,
                 instanceName, remoteFs, parent.getCloudName(), labels, initScript, getTemplateName(),
                 getNumExecutors(), getLaunchTimeout(), getTags(), getIdleTerminationMinutes(), userData, ecsType,
-                remoteAdmin, maxTotalUses, instanceNamePrefix);
+                remoteAdmin, maxTotalUses, instanceNamePrefix, jdkVersion);
             list.add(alibabaEcsSpotFollower);
         }
         return list;
@@ -599,6 +611,7 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
         public static final int defaultSystemDiskSize = 40;
         public static final String defaultRemoteFs = "/root";
         public static final String defaultRemoteAdmin = "root";
+        public static final String defaultJdkVersion = "";
 
         @Override
         public String getDisplayName() {
@@ -802,6 +815,22 @@ public class AlibabaEcsFollowerTemplate implements Describable<AlibabaEcsFollowe
                 items.add(instanceType);
             }
             return items;
+        }
+
+        @RequirePOST
+        public ListBoxModel doFillJdkVersionItems(@QueryParameter String jdkVersion) {
+            ListBoxModel model = new ListBoxModel();
+            String[][] options = {
+                {"Auto (based on Jenkins version)", ""},
+                {"OpenJDK 8", "8"},
+                {"OpenJDK 11", "11"},
+                {"OpenJDK 17", "17"},
+                {"OpenJDK 21", "21"},
+            };
+            for (String[] opt : options) {
+                model.add(new ListBoxModel.Option(opt[0], opt[1], opt[1].equals(StringUtils.trimToEmpty(jdkVersion))));
+            }
+            return model;
         }
 
         @RequirePOST

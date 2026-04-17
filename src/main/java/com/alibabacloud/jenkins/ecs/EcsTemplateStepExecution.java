@@ -74,7 +74,7 @@ public class EcsTemplateStepExecution extends AbstractStepExecutionImpl implemen
             step.getTags(), step.getUserData(), step.getEcsType(), step.getConnectionStrategy(), step.getRemoteAdmin(),
             dataDiskSize, dataDiskCategory, mountQuantity, step.getSnapshotId(), step.isMountDataDisk(),
             step.isNewDataDisk(),
-            step.getDataDiskId(), Integer.parseInt(maxTotalUses), null, step.getName());
+            step.getDataDiskId(), Integer.parseInt(maxTotalUses), null, step.getName(), null);
 
         List<AlibabaEcsFollowerTemplate> templates = Lists.newArrayList(template);
 

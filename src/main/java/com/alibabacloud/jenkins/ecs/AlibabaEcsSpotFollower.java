@@ -83,6 +83,8 @@ public class AlibabaEcsSpotFollower extends Slave {
 
     public String instanceNamePrefix;
 
+    private String jdkVersion;
+
     public transient List<AlibabaEcsTag> tags = Lists.newArrayList();
     private boolean isConnected = false;
 
@@ -91,7 +93,8 @@ public class AlibabaEcsSpotFollower extends Slave {
                                   @Nonnull String templateName, int numExecutors, int launchTimeout,
                                   List<AlibabaEcsTag> tags, String idleTerminationMinutes,
                                   RetentionStrategy<AlibabaEcsComputer> retentionStrategy, String userData,
-                                  EcsTypeData ecsType, String remoteAdmin, int maxTotalUses, String instanceNamePrefix)
+                                  EcsTypeData ecsType, String remoteAdmin, int maxTotalUses, String instanceNamePrefix,
+                                  String jdkVersion)
             throws IOException, FormException {
         super(name, remoteFS, launcher);
         this.ecsInstanceId = ecsInstanceId;
@@ -106,6 +109,7 @@ public class AlibabaEcsSpotFollower extends Slave {
         this.remoteAdmin = remoteAdmin;
         this.maxTotalUses = maxTotalUses;
         this.instanceNamePrefix = instanceNamePrefix;
+        this.jdkVersion = StringUtils.trimToEmpty(jdkVersion);
         setLabelString(labelString);
         setRetentionStrategy(retentionStrategy);
         setNumExecutors(numExecutors);
@@ -119,13 +123,14 @@ public class AlibabaEcsSpotFollower extends Slave {
                                   @Nonnull String cloudName, String labelString, String initScript,
                                   @Nonnull String templateName, int numExecutors, int launchTimeout,
                                   List<AlibabaEcsTag> tags, String idleTerminationMinutes, String userData,
-                                  EcsTypeData ecsType, String remoteAdmin, int maxTotalUses, String instanceNamePrefix)
+                                  EcsTypeData ecsType, String remoteAdmin, int maxTotalUses, String instanceNamePrefix,
+                                  String jdkVersion)
             throws FormException, IOException {
         this(ecsInstanceId, name,
             (null != ecsType && ecsType.isWindows() ? new ECSWindowsLauncher() : new AlibabaEcsUnixComputerLauncher()),
             remoteFS, cloudName, labelString, initScript, templateName, numExecutors, launchTimeout, tags,
             idleTerminationMinutes, new AlibabaEcsRetentionStrategy(idleTerminationMinutes), userData, ecsType,
-            remoteAdmin, maxTotalUses, instanceNamePrefix);
+            remoteAdmin, maxTotalUses, instanceNamePrefix, jdkVersion);
     }
 
     @Override
@@ -533,6 +538,10 @@ public class AlibabaEcsSpotFollower extends Slave {
 
     public String getTemplateName() {
         return templateName;
+    }
+
+    public String getJdkVersion() {
+        return jdkVersion;
     }
 
     public List<AlibabaEcsTag> getTags() {

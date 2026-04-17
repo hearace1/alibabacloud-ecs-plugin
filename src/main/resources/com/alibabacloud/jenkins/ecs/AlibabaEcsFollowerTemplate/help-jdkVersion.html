@@ -1,0 +1,14 @@
+<div>
+  JDK major version installed on the follower before launching <code>remoting.jar</code>.
+  <p>
+    <b>Auto</b> matches the master's running JDK (rounded up to the nearest supported LTS: 8, 11, 17, 21).
+    This keeps the follower compatible with whatever <code>remoting.jar</code> the master ships.
+    If detection fails it falls back to the legacy rule (JDK 11 for Jenkins &gt;= 2.303.1, else JDK 8).
+  </p>
+  <p>
+    Select an explicit version to override Auto — useful when the OS package repository doesn't have
+    the detected version. The selected version is mapped to <code>openjdk-&lt;ver&gt;-jdk</code> on
+    Ubuntu and <code>java-&lt;ver&gt;-openjdk</code> on CentOS / Alibaba Linux
+    (JDK 8 uses <code>java-1.8.0-openjdk</code>).
+  </p>
+</div>

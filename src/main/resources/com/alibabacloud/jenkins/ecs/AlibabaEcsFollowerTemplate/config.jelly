@@ -103,6 +103,9 @@
             <f:entry title="${%Instance_Name_Prefix}" field="instanceNamePrefix">
                             <f:textbox />
                         </f:entry>
+            <f:entry title="${%Jdk_Version}" field="jdkVersion">
+                <f:select default="${descriptor.defaultJdkVersion}"/>
+            </f:entry>
         </f:advanced>
         <f:validateButton title="${%TestCreateEcs}" progress="${%Testing...}" method="dryRunInstance"
                           with="credentialsId,intranetMaster,region,image,securityGroup,zone,vsw,instanceType,systemDiskCategory,systemDiskSize,attachPublicIp,chargeType,userData,amiType,password, mountDataDisk,dataDiskCategory,dataDiskSize,mountQuantity,newDataDisk,dataDiskId,minimumNumberOfInstances,snapshotId"/>

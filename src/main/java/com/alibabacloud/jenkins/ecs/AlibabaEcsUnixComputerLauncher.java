@@ -302,8 +302,12 @@ public class AlibabaEcsUnixComputerLauncher extends AlibabaEcsComputerLauncher {
         return hostIp;
     }
 
+    // Supported LTS versions we map detected master JDK to, in ascending order.
+    private static final int[] SUPPORTED_LTS = {8, 11, 17, 21};
+
     private void installJdk(AlibabaEcsSpotFollower node, AlibabaEcsComputer computer, Connection conn,
                             PrintStream remoteLogger, TaskListener listener) throws IOException, InterruptedException {
+        String effectiveVersion = resolveJdkVersion(node, listener);
         int i = -1;
         VersionNumber version = Jenkins.getVersion();
         if (null != version && null != node.lastFetchInstance && StringUtils.isNotBlank(
@@ -314,13 +318,16 @@ public class AlibabaEcsUnixComputerLauncher extends AlibabaEcsComputerLauncher {
             String[] s = osName.split(" ");
             String os = s[0];
             if ("Ubuntu".equals(os)){
-                aptInstallJdk(i, remoteLogger, conn, computer, listener);
+                aptInstallJdk(i, effectiveVersion, remoteLogger, conn, computer, listener);
             }else {
-                yumInstallJdk(i, remoteLogger, conn, computer, listener);
+                yumInstallJdk(i, effectiveVersion, remoteLogger, conn, computer, listener);
             }
         }else {
             LogHelper.warn(log, listener, "jenkins version is null or ecs os is null" , null);
-            executeRemote(computer, conn, "java -fullversion", "sudo yum install -y java-1.8.0-openjdk.x86_64",
+            String yumPkg = StringUtils.isNotBlank(effectiveVersion)
+                ? yumPackageFor(effectiveVersion)
+                : "java-1.8.0-openjdk.x86_64";
+            executeRemote(computer, conn, "java -fullversion", "sudo yum install -y " + yumPkg,
                 remoteLogger,
                 listener);
             executeRemote(computer, conn, "which scp", "sudo yum install -y openssh-clients", remoteLogger,
@@ -328,36 +335,103 @@ public class AlibabaEcsUnixComputerLauncher extends AlibabaEcsComputerLauncher {
         }
     }
 
-    private void aptInstallJdk( int i, PrintStream remoteLogger, Connection conn, AlibabaEcsComputer computer,
-                            TaskListener listener) throws IOException, InterruptedException {
-        if (0 <= i) {
-            conn.exec("sudo apt-get update", remoteLogger);
-            executeRemote(computer, conn, "java -fullversion", "sudo apt-get install -y openjdk-11-jdk",
-                remoteLogger,
-                listener);
+    /**
+     * Explicit template setting wins. Otherwise try to match the master's running JDK
+     * (so the installed JDK can at least load the remoting.jar the master just shipped).
+     * Returns blank when detection fails, letting the caller fall back to the legacy
+     * Jenkins-version-based branch.
+     */
+    private String resolveJdkVersion(AlibabaEcsSpotFollower node, TaskListener listener) {
+        String configured = node.getJdkVersion();
+        if (StringUtils.isNotBlank(configured)) {
+            return configured;
+        }
+        String detected = detectMasterJdkMajor();
+        if (detected != null) {
+            LogHelper.info(log, listener,
+                "Auto JDK: matching master JDK major version: " + detected, null);
+            return detected;
+        }
+        LogHelper.info(log, listener,
+            "Auto JDK: could not detect master JDK version, falling back to legacy mapping", null);
+        return "";
+    }
+
+    static String detectMasterJdkMajor() {
+        String spec = System.getProperty("java.specification.version");
+        if (StringUtils.isBlank(spec)) {
+            spec = System.getProperty("java.version");
+        }
+        if (StringUtils.isBlank(spec)) {
+            return null;
+        }
+        int major;
+        try {
+            if (spec.startsWith("1.")) {
+                // "1.8", "1.8.0_392" -> 8
+                major = Integer.parseInt(spec.substring(2, 3));
+            } else {
+                // "11", "11.0.21", "17-ea" -> 11 / 17
+                int dot = spec.indexOf('.');
+                int dash = spec.indexOf('-');
+                int end = spec.length();
+                if (dot >= 0) end = Math.min(end, dot);
+                if (dash >= 0) end = Math.min(end, dash);
+                major = Integer.parseInt(spec.substring(0, end));
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        // Round up to nearest supported LTS; cap at the highest we know.
+        for (int lts : SUPPORTED_LTS) {
+            if (major <= lts) {
+                return String.valueOf(lts);
+            }
+        }
+        return String.valueOf(SUPPORTED_LTS[SUPPORTED_LTS.length - 1]);
+    }
+
+    private void aptInstallJdk(int i, String configuredVersion, PrintStream remoteLogger, Connection conn,
+                               AlibabaEcsComputer computer, TaskListener listener)
+            throws IOException, InterruptedException {
+        String pkg;
+        if (StringUtils.isNotBlank(configuredVersion)) {
+            pkg = "openjdk-" + configuredVersion + "-jdk";
+        } else if (0 <= i) {
+            pkg = "openjdk-11-jdk";
         } else {
-            conn.exec("sudo apt-get update", remoteLogger);
-            executeRemote(computer, conn, "java -fullversion", "sudo apt-get install -y openjdk-8-jdk",
-                remoteLogger,
-                listener);
+            pkg = "openjdk-8-jdk";
         }
+        conn.exec("sudo apt-get update", remoteLogger);
+        executeRemote(computer, conn, "java -fullversion", "sudo apt-get install -y " + pkg,
+            remoteLogger,
+            listener);
     }
 
-    private void yumInstallJdk(int i, PrintStream remoteLogger, Connection conn, AlibabaEcsComputer computer,
-    TaskListener listener) throws IOException, InterruptedException {
-        if (0 <= i) {
-            executeRemote(computer, conn, "java -fullversion", "sudo yum install -y java-11-openjdk.x86_64",
-                remoteLogger,
-                listener);
-            executeRemote(computer, conn, "which scp", "sudo yum install -y openssh-clients", remoteLogger,
-                listener);
-        }else {
-            executeRemote(computer, conn, "java -fullversion", "sudo yum install -y java-1.8.0-openjdk.x86_64",
-                remoteLogger,
-                listener);
-            executeRemote(computer, conn, "which scp", "sudo yum install -y openssh-clients", remoteLogger,
-                listener);
+    private void yumInstallJdk(int i, String configuredVersion, PrintStream remoteLogger, Connection conn,
+                               AlibabaEcsComputer computer, TaskListener listener)
+            throws IOException, InterruptedException {
+        String pkg;
+        if (StringUtils.isNotBlank(configuredVersion)) {
+            pkg = yumPackageFor(configuredVersion);
+        } else if (0 <= i) {
+            pkg = "java-11-openjdk.x86_64";
+        } else {
+            pkg = "java-1.8.0-openjdk.x86_64";
         }
+        executeRemote(computer, conn, "java -fullversion", "sudo yum install -y " + pkg,
+            remoteLogger,
+            listener);
+        executeRemote(computer, conn, "which scp", "sudo yum install -y openssh-clients", remoteLogger,
+            listener);
+    }
+
+    private static String yumPackageFor(String version) {
+        // yum names JDK 8 as java-1.8.0-openjdk; 11/17/21 use java-<ver>-openjdk
+        if ("8".equals(version)) {
+            return "java-1.8.0-openjdk.x86_64";
+        }
+        return "java-" + version + "-openjdk.x86_64";
     }
 
 
